@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ekspedisi Kode Hayati — Misi Penyelamatan</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Nunito:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root {
+  --bg: #060d1a; --card: rgba(8,28,48,0.85); --accent: #00e676; --accent2: #00bcd4;
+  --accent3: #ff6d00; --text: #e0f2f1; --muted: #5a7a8a; --border: rgba(0,230,118,0.18);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--text); font-family:'Nunito',sans-serif; }
+#bgCanvas { position:fixed; top:0; left:0; width:100%; height:100%; z-index:0; pointer-events:none; }
+.overlay-gradient { position:fixed; top:0; left:0; width:100%; height:100%; z-index:1; pointer-events:none; background: radial-gradient(ellipse at 50% 30%, transparent 0%, var(--bg) 80%); }
+.app-container { position:relative; z-index:2; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.font-display { font-family:'Orbitron',monospace; }
+
+.btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color:#060d1a; font-weight:800; padding:14px 40px; border-radius:50px; border:none; cursor:pointer; font-size:1.05rem; transition:all 0.3s; box-shadow: 0 0 30px rgba(0,230,118,0.25); }
+.btn-primary:hover { transform:translateY(-2px) scale(1.03); box-shadow: 0 0 40px rgba(0,230,118,0.4); }
+.btn-secondary { background: rgba(0,230,118,0.1); color:var(--accent); font-weight:700; padding:12px 32px; border-radius:50px; border:1.5px solid var(--accent); cursor:pointer; font-size:0.95rem; transition:all 0.3s; }
+.btn-secondary:hover { background:rgba(0,230,118,0.2); transform:translateY(-1px); }
+
+.glass-card { background: var(--card); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); border:1px solid var(--border); border-radius:20px; box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
+
+.screen { display:none; width:100%; height:100%; flex-direction:column; align-items:center; justify-content:center; padding:20px; overflow-y:auto; }
+.screen.active { display:flex; }
+
+@keyframes fadeInUp { from { opacity:0; transform:translateY(30px); } to { opacity:1; transform:translateY(0); } }
+@keyframes scaleIn { from{opacity:0;transform:scale(0.85);} to{opacity:1;transform:scale(1);} }
+@keyframes shakeX { 0%,100%{transform:translateX(0);} 20%,60%{transform:translateX(-8px);} 40%,80%{transform:translateX(8px);} }
+@keyframes blink { 0%,50%{opacity:1;} 51%,100%{opacity:0;} }
+@keyframes pulse-glow { 0%,100%{box-shadow:0 0 15px rgba(0,230,118,0.3);} 50%{box-shadow:0 0 30px rgba(0,230,118,0.6);} }
+
+.animate-fade-in-up { animation: fadeInUp 0.7s ease forwards; }
+.animate-scale-in { animation: scaleIn 0.5s ease forwards; }
+.animate-shake { animation: shakeX 0.5s ease; }
+
+.progress-track { background:rgba(255,255,255,0.06); border-radius:20px; height:8px; overflow:hidden; width:100%; }
+.progress-fill { height:100%; border-radius:20px; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width 0.6s ease; }
+
+.quiz-option { background:rgba(0,230,118,0.05); border:1.5px solid rgba(0,230,118,0.15); border-radius:14px; padding:14px 20px; cursor:pointer; transition:all 0.3s; text-align:left; width:100%; font-size:0.95rem; color:var(--text); }
+.quiz-option:hover { background:rgba(0,230,118,0.12); border-color:rgba(0,230,118,0.35); }
+.quiz-option.correct { background:rgba(0,230,118,0.2)!important; border-color:var(--accent)!important; }
+.quiz-option.wrong { background:rgba(255,109,0,0.15)!important; border-color:var(--accent3)!important; }
+.quiz-option.disabled { pointer-events:none; opacity:0.6; }
+
+.story-choice { background:linear-gradient(135deg, rgba(0,188,212,0.08), rgba(0,230,118,0.08)); border:1.5px solid rgba(0,230,118,0.2); border-radius:16px; padding:18px 24px; cursor:pointer; transition:all 0.35s; text-align:left; width:100%; }
+.story-choice:hover { background:linear-gradient(135deg, rgba(0,188,212,0.18), rgba(0,230,118,0.18)); border-color:var(--accent); transform:translateY(-3px); }
+
+.habitat-card { background:var(--card); border:1.5px solid var(--border); border-radius:18px; padding:20px; cursor:pointer; transition:all 0.4s; position:relative; overflow:hidden; }
+.habitat-card:hover { transform:translateY(-5px); border-color:var(--accent); box-shadow:0 12px 35px rgba(0,230,118,0.15); }
+.habitat-card.locked { opacity:0.35; pointer-events:none; }
+.habitat-card.completed { border-color:var(--accent); }
+.habitat-card.completed::after { content:'\f058'; font-family:'Font Awesome 6 Free'; font-weight:900; position:absolute; top:12px; right:12px; color:var(--accent); font-size:1.3rem; }
+
+.typewriter-cursor { display:inline-block; width:2px; height:1.1em; background:var(--accent); margin-left:2px; animation:blink 0.8s infinite; vertical-align:text-bottom; }
+
+.toast { position:fixed; top:20px; right:20px; z-index:200; padding:14px 24px; border-radius:14px; font-weight:600; font-size:0.9rem; transform:translateX(120%); transition:transform 0.4s ease; backdrop-filter:blur(10px); }
+.toast.show { transform:translateX(0); }
+.toast.success { background:rgba(0,230,118,0.15); border:1px solid var(--accent); color:var(--accent); }
+.toast.error { background:rgba(255,109,0,0.15); border:1px solid var(--accent3); color:var(--accent3); }
+.toast.info { background:rgba(0,188,212,0.15); border:1px solid var(--accent2); color:var(--accent2); }
+.toast.achievement { background:rgba(255,215,0,0.15); border:1px solid #ffd700; color:#ffd700; }
+
+.char-portrait { width:60px; height:60px; border-radius:50%; object-fit:cover; border:2px solid var(--accent); flex-shrink:0; background:rgba(0,230,118,0.1); }
+.action-hotspot { position:absolute; width:40px; height:40px; border-radius:50%; background:rgba(0,230,118,0.3); border:2px solid var(--accent); cursor:pointer; animation:pulse-glow 2s infinite; display:flex; align-items:center; justify-content:center; color:var(--accent); font-size:1rem; transition:all 0.3s; z-index:10; }
+.action-hotspot:hover { background:rgba(0,230,118,0.6); transform:scale(1.1); }
+.action-hotspot.found { background:rgba(0,230,118,0.1); border-style:dashed; animation:none; pointer-events:none; opacity:0.5; color:var(--accent); }
+
+.modal-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(6,13,26,0.85); z-index:100; display:none; align-items:center; justify-content:center; backdrop-filter:blur(5px); }
+.modal-overlay.active { display:flex; }
+.dna-node { width:40px; height:40px; border-radius:50%; border:2px solid rgba(255,255,255,0.1); background:rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center; font-size:1.2rem; color:rgba(255,255,255,0.2); transition:all 0.5s; }
+.dna-node.active { border-color:var(--accent); background:rgba(0,230,118,0.2); color:var(--accent); box-shadow:0 0 15px rgba(0,230,118,0.35); }
+.dna-connector { width:20px; height:2px; background:rgba(255,255,255,0.1); transition:all 0.5s; }
+.dna-connector.active { background:var(--accent); }
+
+.timer-container { width:100%; height:6px; background:rgba(255,255,255,0.05); border-radius:10px; margin-bottom:15px; overflow:hidden; }
+.timer-bar { height:100%; background:linear-gradient(90deg, var(--accent), var(--accent2)); width:100%; transition:width 0.1s linear; border-radius:10px; }
+.timer-bar.danger { background:linear-gradient(90deg, var(--accent3), #ff0000); }
+
+.mini-game-step { background:rgba(0,188,212,0.1); border:1px solid rgba(0,188,212,0.3); padding:12px 18px; border-radius:12px; cursor:pointer; transition:all 0.2s; user-select:none; }
+.mini-game-step.placed { opacity:0.3; pointer-events:none; border-style:dashed; }
+.sequence-slot { min-height:45px; border:2px dashed rgba(0,230,118,0.3); border-radius:12px; padding:10px 18px; transition:all 0.3s; }
+.sequence-slot.filled { border-style:solid; border-color:var(--accent); background:rgba(0,230,118,0.1); }
+
+.slider-track { width:100%; height:10px; background: #1a1a1a; border-radius:5px; position:relative; margin-top:5px; }
+.slider-zone { position:absolute; height:100%; background:rgba(0,230,118,0.3); border-radius:5px; }
+.slider-thumb { width:16px; height:24px; background:var(--accent); border-radius:4px; position:absolute; top:-7px; cursor:grab; z-index:5; transition:left 0.1s; }
+.slider-thumb:active { cursor:grabbing; box-shadow: 0 0 15px var(--accent); }
+
+.click-hint { display:inline-block; animation: blink 1.5s infinite; color:var(--muted); font-size:0.75rem; margin-top:8px; }
+
+/* Gaya overlay scan untuk pemindaian */
+.scan-overlay { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:5; overflow:hidden; }
+.scan-line { position:absolute; left:0; width:100%; height:3px; background:linear-gradient(90deg, transparent, var(--accent), transparent); box-shadow:0 0 12px var(--accent), 0 0 30px rgba(0,230,118,0.3); animation:scanMove 3s ease-in-out infinite; opacity:0.7; }
+@keyframes scanMove { 0%{top:0%;opacity:0;} 10%{opacity:0.7;} 90%{opacity:0.7;} 100%{top:100%;opacity:0;} }
+.scan-vignette { position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 50%, rgba(6,13,26,0.5) 100%); }
+.scan-grid { position:absolute; inset:0; background-image: linear-gradient(rgba(0,230,118,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(0,230,118,0.04) 1px, transparent 1px); background-size: 40px 40px; }
+
+::-webkit-scrollbar { width:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:rgba(0,230,118,0.2); border-radius:10px; }
+@media (max-width:640px) { .char-portrait { width:48px; height:48px; } .habitat-card { padding:14px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:0.01ms!important; } }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="overlay-gradient"></div>
+<div id="toast" class="toast"></div>
+
+<div id="dna-modal" class="modal-overlay">
+  <div class="glass-card p-8 max-w-md w-full mx-4 animate-scale-in text-center">
+    <h2 class="font-display text-xl font-bold mb-2" style="color:var(--accent);">Kunci Rekayasa Hayati</h2>
+    <p class="text-xs mb-4" style="color:var(--muted);">Kumpulkan kunci dari setiap habitat!</p>
+    <div class="flex items-center justify-center gap-2 my-6" id="dna-visual"></div>
+    <div id="dna-status" class="text-sm font-semibold my-4" style="color:var(--accent2);">0 / 5 Kunci Terkumpul</div>
+    <div id="dna-achievement" class="hidden p-3 rounded-xl text-sm mb-4" style="background:rgba(255,215,0,0.1); border:1px solid rgba(255,215,0,0.3); color:#ffd700;"><i class="fas fa-trophy mr-2"></i> Misi Berhasil!</div>
+    <button class="btn-secondary text-sm" onclick="closeDNAModal()"><i class="fas fa-times mr-2"></i>Tutup</button>
+  </div>
+</div>
+
+<div class="app-container" id="app">
+
+  <div id="screen-welcome" class="screen active">
+    <div class="text-center animate-fade-in-up">
+      <img src="https://api.dicebear.com/7.x/bottts/svg?seed=LabCore&backgroundColor=060d1a" class="w-24 h-24 rounded-full mx-auto mb-6 border-4 border-green-500 object-cover shadow-lg shadow-green-500/30 bg-gray-800 p-1" alt="Lab AI">
+      <h1 class="font-display text-3xl md:text-5xl font-black mb-3 tracking-wide" style="background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;">EKSPEDISI KODE HAYATI</h1>
+      <p class="text-lg mb-2" style="color:var(--muted);">Misi Penyelamatan Peradaban</p>
+      <p class="text-sm mb-8 max-w-md mx-auto" style="color:var(--muted);">Krisis global melanda. Kamu terpilih sebagai Rekrutan Alpha untuk memimpin inovasi rekayasa hayati.</p>
+      <button class="btn-primary" onclick="startGame()"><i class="fas fa-rocket mr-2"></i>Mulai Misi</button>
+    </div>
+  </div>
+
+  <div id="screen-briefing" class="screen">
+    <div class="glass-card p-6 md:p-8 max-w-xl w-full animate-scale-in">
+      <div class="flex items-center gap-4 mb-6">
+        <img src="https://api.dicebear.com/7.x/micah/svg?seed=Dr.Arya&backgroundColor=00897b" class="char-portrait" alt="Dr. Arya">
+        <div><p class="font-display text-sm font-bold" style="color:var(--accent);">DR. ARYA — KOMANDAN</p><p class="text-xs" style="color:var(--muted);">Institut Genom Nusantara</p></div>
+      </div>
+      <div class="p-4 rounded-xl mb-4 text-sm leading-relaxed min-h-[80px]" style="background:rgba(0,230,118,0.05); border:1px solid var(--border);">
+        <p id="briefing-text"></p><span class="typewriter-cursor" id="briefing-cursor"></span>
+      </div>
+      <p class="click-hint"><i class="fas fa-mouse-pointer mr-1"></i> Klik di mana saja untuk melanjutkan</p>
+      <div class="flex items-center justify-between text-xs mt-3" style="color:var(--muted);"><span id="briefing-page" style="color:var(--accent);">1/3</span></div>
+      <div class="progress-track mt-2"><div id="briefing-progress" class="progress-fill" style="width:33%;"></div></div>
+    </div>
+  </div>
+
+  <div id="screen-map" class="screen">
+    <div class="w-full max-w-3xl px-4">
+      <div class="flex items-center justify-between mb-6 animate-fade-in">
+        <div><h2 class="font-display text-xl font-bold" style="color:var(--accent);">Peta Misi</h2><p class="text-xs mt-1" style="color:var(--muted);">Pilih lokasi untuk dijelajahi</p></div>
+        <div class="flex items-center gap-2">
+          <button class="btn-secondary text-xs" style="padding:8px 16px;" onclick="openDNAModal()"><i class="fas fa-key mr-1"></i>Kunci</button>
+          <button class="btn-secondary text-xs" style="padding:8px 16px; border-color:var(--accent3); color:var(--accent3);" onclick="showResults()"><i class="fas fa-chart-bar mr-1"></i>Hasil</button>
+        </div>
+      </div>
+      <div class="flex items-center gap-4 text-sm mb-4 p-3 rounded-xl" style="background:rgba(0,230,118,0.05); border:1px solid var(--border);">
+        <img src="https://api.dicebear.com/7.x/micah/svg?seed=RekrutAlpha&backgroundColor=00bcd4" class="w-8 h-8 rounded-full border-2 border-cyan-400 object-cover bg-gray-800" alt="Player">
+        <span style="color:var(--muted);">Skor: <span id="map-score" class="font-display font-bold" style="color:var(--accent);">0</span></span>
+        <div class="flex-1"><div class="progress-track"><div id="map-progress" class="progress-fill" style="width:0%;"></div></div></div>
+      </div>
+      <div id="habitat-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </div>
+  </div>
+
+  <div id="screen-story" class="screen">
+    <div class="w-full max-w-2xl px-4 flex flex-col" style="max-height:100vh;">
+      <div class="flex items-center justify-between mb-3 pt-2 animate-fade-in">
+        <div class="flex items-center gap-3">
+          <div id="story-habitat-icon" class="w-10 h-10 rounded-full flex items-center justify-center text-lg" style="background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#060d1a;"><i class="fas fa-flask"></i></div>
+          <div><p id="story-habitat-name" class="font-display text-xs font-bold" style="color:var(--accent);">HABITAT</p><p id="story-chapter-title" class="text-sm font-semibold">Bab 1</p></div>
+        </div>
+        <button class="text-xs px-3 py-1 rounded-full" style="background:rgba(255,255,255,0.06);color:var(--muted);border:none;cursor:pointer;" onclick="backToMap()"><i class="fas fa-map mr-1"></i>Peta</button>
+      </div>
+
+      <div class="glass-card p-5 flex-1 overflow-y-auto mb-3 animate-fade-in-up cursor-pointer" id="story-content-area" onclick="handleStoryClick()">
+        <div id="scene-dialogue" class="hidden">
+          <div class="flex items-start gap-4 mb-3">
+            <img id="story-char-img" src="" class="char-portrait bg-gray-800" alt="Karakter">
+            <div class="flex-1">
+              <p id="story-char-name" class="font-display text-xs font-bold mb-2" style="color:var(--accent);">NAME</p>
+              <div id="story-text" class="text-sm leading-relaxed"></div><span class="typewriter-cursor" id="story-cursor"></span>
+            </div>
+          </div>
+          <p id="story-click-hint" class="click-hint text-right"><i class="fas fa-mouse-pointer mr-1"></i> Klik untuk lanjut</p>
+        </div>
+        <div id="scene-action" class="hidden">
+          <h3 class="font-display text-sm font-bold mb-3" style="color:var(--accent2);"><i class="fas fa-search mr-2"></i>PINDAI LOKASI</h3>
+          <p id="action-instruction" class="text-xs mb-4" style="color:var(--muted);">Klik titik-titik hijau untuk mengumpulkan data.</p>
+          <div class="relative rounded-xl overflow-hidden border border-gray-700" style="min-height:250px;" id="action-visual-container">
+            <img id="action-image" src="" class="w-full h-64 object-cover" alt="Lokasi">
+            <div class="scan-overlay" id="scan-overlay">
+              <div class="scan-grid"></div>
+              <div class="scan-line"></div>
+              <div class="scan-vignette"></div>
+            </div>
+          </div>
+          <p id="action-counter" class="text-xs mt-2 text-center font-bold" style="color:var(--accent);">0 / 0 Data Ditemukan</p>
+        </div>
+        <div id="scene-minigame" class="hidden"></div>
+      </div>
+
+      <div id="story-choices" class="space-y-3 mb-3"></div>
+    </div>
+  </div>
+
+  <div id="screen-quiz" class="screen">
+    <div class="w-full max-w-xl px-4 flex flex-col" style="max-height:100vh;">
+      <div class="flex items-center justify-between mb-4 pt-2 animate-fade-in">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center text-lg" style="background:linear-gradient(135deg,var(--accent3),#ff9100); color:#060d1a;"><i class="fas fa-brain"></i></div>
+          <div><p class="font-display text-xs font-bold" style="color:var(--accent3);">EVALUASI</p><p id="quiz-progress-text" class="text-sm font-semibold">Soal 1 dari 3</p></div>
+        </div>
+        <div class="flex items-center gap-2 text-xs" style="color:var(--muted);"><i class="fas fa-star" style="color:var(--accent3);"></i><span id="quiz-current-score" class="font-display font-bold" style="color:var(--accent);">0</span></div>
+      </div>
+      <div class="timer-container"><div id="quiz-timer-bar" class="timer-bar"></div></div>
+      <div class="progress-track mb-4"><div id="quiz-progress-bar" class="progress-fill" style="width:0%;background:linear-gradient(90deg,var(--accent3),#ff9100);"></div></div>
+      <div class="glass-card p-6 flex-1 overflow-y-auto animate-fade-in-up" id="quiz-area">
+        <p id="quiz-question" class="text-base font-bold mb-5 leading-relaxed"></p>
+        <div id="quiz-options" class="space-y-3"></div>
+        <div id="quiz-feedback" class="mt-5 p-4 rounded-xl text-sm hidden" style="border:1px solid var(--border);"></div>
+      </div>
+      <div class="text-center mt-4 mb-2" id="quiz-nav">
+        <button id="btn-quiz-next" class="btn-primary text-sm" style="padding:10px 30px;display:none;" onclick="nextQuizQuestion()">Soal Berikutnya <i class="fas fa-arrow-right ml-2"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-results" class="screen">
+    <div class="glass-card p-8 max-w-lg w-full animate-scale-in text-center">
+      <div class="mb-5"><i id="result-icon" class="fas fa-trophy text-5xl" style="color:var(--accent);"></i></div>
+      <h2 class="font-display text-2xl font-bold mb-2" style="color:var(--accent);">Laporan Misi</h2>
+      <div class="grid grid-cols-3 gap-4 mb-6 mt-6">
+        <div class="p-4 rounded-xl" style="background:rgba(0,230,118,0.08);border:1px solid var(--border);"><p class="font-display text-2xl font-black" id="result-score" style="color:var(--accent);">0</p><p class="text-xs mt-1" style="color:var(--muted);">Skor</p></div>
+        <div class="p-4 rounded-xl" style="background:rgba(0,188,212,0.08);border:1px solid rgba(0,188,212,0.2);"><p class="font-display text-2xl font-black" id="result-correct" style="color:var(--accent2);">0</p><p class="text-xs mt-1" style="color:var(--muted);">Benar</p></div>
+        <div class="p-4 rounded-xl" style="background:rgba(255,109,0,0.08);border:1px solid rgba(255,109,0,0.2);"><p class="font-display text-2xl font-black" id="result-grade" style="color:var(--accent3);">-</p><p class="text-xs mt-1" style="color:var(--muted);">Grade</p></div>
+      </div>
+      <div id="result-details" class="text-left space-y-2 mb-6"></div>
+      <div id="result-message" class="p-4 rounded-xl text-sm mb-6 text-left" style="background:rgba(0,230,118,0.06);border:1px solid var(--border);"></div>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button class="btn-primary" onclick="restartGame()"><i class="fas fa-redo mr-2"></i>Main Lagi</button>
+        <button class="btn-secondary" onclick="showScreen('screen-welcome')"><i class="fas fa-home mr-2"></i>Beranda</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const CHAR_IMAGES = {
+  arya: 'https://api.dicebear.com/7.x/micah/svg?seed=Dr.Arya&backgroundColor=00897b',
+  elara: 'https://api.dicebear.com/7.x/micah/svg?seed=DrElara&backgroundColor=7b1fa2',
+  kaput: 'https://api.dicebear.com/7.x/micah/svg?seed=KaputRimba&backgroundColor=2e7d32',
+  nova: 'https://api.dicebear.com/7.x/micah/svg?seed=ChefNova&backgroundColor=c2185b',
+  surya: 'https://api.dicebear.com/7.x/micah/svg?seed=EngSurya&backgroundColor=ff8f00',
+  aman: 'https://api.dicebear.com/7.x/micah/svg?seed=DirAman&backgroundColor=1565c0'
+};
+
+const HABITATS = [
+  {
+    id:'lab-crispr', name:'Lab Terapi Gen', icon:'fa-dna', color:'#ce93d8',
+    description:'Menyembuhkan penyakit genetik dengan CRISPR.',
+    locked:false, completed:false, score:0, fragmentEarned:false,
+    story:[
+      {type:'dialogue',char:'DR. ELARA',charImg:CHAR_IMAGES.elara,text:'Rekrutan Alpha, selamat datang. Kami berpacu dengan waktu. Pasien menderita penyakit genetik langka yang merusak sel darahnya. Metode konvensional gagal.'},
+      {type:'dialogue',char:'DR. ELARA',charImg:CHAR_IMAGES.elara,text:'Kita akan menggunakan CRISPR-Cas9, teknologi gunting genetik. Tugasmu: isolasi gen yang bermutasi di bank data, lalu rakit molekul panduan (Guide RNA) untuk memperbaikinya.'},
+      {type:'action',instruction:'Pindai sampel DNA di bawah mikroskop untuk menemukan 3 gen bermutasi.',image:'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?auto=format&fit=crop&w=800&q=80',hotspots:[{x:20,y:30,id:'h1'},{x:70,y:60,id:'h2'},{x:40,y:80,id:'h3'}]},
+      {type:'minigame',name:'plasmid'},
+      {type:'dialogue',char:'DR. ELARA',charImg:CHAR_IMAGES.elara,text:'Luar biasa! Molekul panduan berhasil dirakit. Sel pasien bisa diperbaiki sekarang. Ini bukti bahwa rekayasa genetika adalah masa depan pengobatan!'}
+    ],
+    quiz:[
+      {question:'Apa fungsi utama teknologi CRISPR-Cas9?',options:['Menghapus seluruh kromosom','Memotong dan mengedit urutan DNA secara presisi','Menggandakan DNA secara massal','Membunuh bakteri patogen'],correct:1,explanation:'CRISPR-Cas9 bertindak seperti "gunting genetik" yang dipandu oleh RNA untuk memotong DNA pada lokasi spesifik, memungkinkan pengeditan gen.'},
+      {question:'Apa peran "Guide RNA" dalam sistem CRISPR?',options:['Menjadi energi untuk pemotongan','Memandu enzim Cas9 ke target DNA yang spesifik','Menjaga stabilitas sel','Membuat salinan DNA baru'],correct:1,explanation:'Guide RNA (gRNA) dirancang agar komplementer dengan target DNA, sehingga mengantar enzim Cas9 tepat ke lokasi gen yang ingin diedit.'},
+      {question:'Terapi gen berbeda dari pengobatan konvensional karena...',options:['Menggunakan tanaman obat','Memperbaiki penyakit langsung dari level genetik/penyebabnya','Hanya bisa dilakukan pada hewan','Membutuhkan pembedahan besar'],correct:1,explanation:'Terapi gen menargetkan akar masalah penyakit di tingkat DNA, bukan hanya meredakan gejalanya seperti obat konvensional.'}
+    ]
+  },
+  {
+    id:'zona-bioremediasi',name:'Zona Tercemar',icon:'fa-water',color:'#81c784',
+    description:'Membersihkan tumpahan minyak dengan mikroba rekayasa.',
+    locked:true,completed:false,score:0,fragmentEarned:false,
+    story:[
+      {type:'dialogue',char:'KAPUT RIMBA',charImg:CHAR_IMAGES.kaput,text:'Bencana! Tumpahan minyak di teluk mengancam ekosistem laut. Cara kimia terlalu lambat dan mencemari lebih jauh. Kita butuh senjata biologis!'},
+      {type:'action',instruction:'Kumpulkan 3 sampel air tercemar minyak di teluk.',image:'https://images.unsplash.com/photo-1611273426858-450d8e3c9fce?auto=format&fit=crop&w=800&q=80',hotspots:[{x:30,y:50,id:'h1'},{x:60,y:40,id:'h2'},{x:80,y:70,id:'h3'}]},
+      {type:'dialogue',char:'KAPUT RIMBA',charImg:CHAR_IMAGES.kaput,text:'Kadar hidrokarbon sangat tinggi! Kita akan gunakan Bioremediasi: menyebarkan bakteri rekayasa (Pseudomonas) yang secara alami "memakan" minyak mentah.'},
+      {type:'choice',question:'Penduduk setempat khawatir: "Bakteri rekayasa ini berbahaya bagi ikan ya?" Bagaimana responsmu?',options:[
+        {text:'Tenang. Bakteri ini hanya memecah hidrokarbon (minyak). Begitu minyak habis, bakterinya akan mati karena kehabisan sumber makanan.',feedback:'Penduduk setuju. Penjelasan logis mengurangi ketakutan akan teknologi baru.',correct:true},
+        {text:'Iya, ada risikonya, tapi minyaknya lebih berbahaya daripada bakterinya.',feedback:'Penduduk semakin cemas. Kita harus bisa menjelaskan siklus hidup bakteri ini agar dipahami.',correct:false}
+      ]},
+      {type:'dialogue',char:'KAPUT RIMBA',charImg:CHAR_IMAGES.kaput,text:'Teluk mulai bersih! Bioremediasi membuktikan bahwa alam, jika direkayasa dengan benar, bisa menyembuhkan dirinya sendiri.'}
+    ],
+    quiz:[
+      {question:'Apa itu Bioremediasi?',options:['Pembersihan limbah menggunakan bahan kimia keras','Penggunaan organisme hidup untuk menetralkan polutan di lingkungan','Pembuangan limbah ke tempat pembuangan akhir','Pemfilterasan limbah menggunakan karbon aktif'],correct:1,explanation:'Bioremediasi memanfaatkan mikroba atau enzimnya untuk mengurai polutan berbahaya menjadi zat yang lebih aman.'},
+      {question:'Bakteri Pseudomonas dalam misi ini mampu memecah...',options:['Plastik','Uranium','Hidrokarbon (Minyak Mentah)','Logam Berat'],correct:2,explanation:'Bakteri ini memiliki enzim yang dapat mengurai rantai hidrokarbon dalam minyak bumi menjadi air dan zat tak berbahaya.'},
+      {question:'Mengapa bakteri pemakan minyak mati setelah tumpahan minyak habis?',options:['Dibunuh oleh sinar matahari','Karena tidak ada lagi sumber karbon (makanan) bagi mereka','Tersapu ombak','Dimakan oleh ikan'],correct:1,explanation:'Bakteri ini sangat bergantung pada hidrokarbon sebagai sumber makanan. Tanpa minyak, populasinya akan menurun dengan sendirinya.'}
+    ]
+  },
+  {
+    id:'pabrik-daging',name:'Pabrik Pangan Masa Depan',icon:'fa-burger',color:'#ef9a9a',
+    description:'Memproduksi daging dari sel batang tanpa menyembelih hewan.',
+    locked:true,completed:false,score:0,fragmentEarned:false,
+    story:[
+      {type:'dialogue',char:'CHEF NOVA',charImg:CHAR_IMAGES.nova,text:'Krisis pangan dan pemanasan global mengancam! Peternakan sapi menghasilkan gas metana yang sangat banyak. Kita harus mengubah cara manusia memproduksi protein.'},
+      {type:'action',instruction:'Ambil 3 sampel jaringan sel batang (stem cell) dari bioreaktor.',image:'https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=800&q=80',hotspots:[{x:50,y:40,id:'h1'},{x:20,y:60,id:'h2'},{x:75,y:75,id:'h3'}]},
+      {type:'dialogue',char:'CHEF NOVA',charImg:CHAR_IMAGES.nova,text:'Sempurna. Sel batang ini akan kita diferensiasi menjadi serat otot dan lemak di dalam bioreaktor. Hasilnya? Daging asli, tanpa perlu membunuh seekor sapi pun!'},
+      {type:'minigame',name:'fermentation'},
+      {type:'dialogue',char:'CHEF NOVA',charImg:CHAR_IMAGES.nova,text:'Daging buatan pertama kita siap disajikan! Tekstur dan rasanya identik, tapi jejak karbonnya jauh lebih rendah. Ini revolusi pangan!'}
+    ],
+    quiz:[
+      {question:'Daging buatan (Cultured Meat) diproduksi menggunakan...',options:['Protein nabati yang dicetak menyerupai daging','Sel batang hewan yang ditumbuhkan dalam bioreaktor','Tepung tulang dan darah sintetis','Daging hewan yang dihaluskan dan dicetak ulang'],correct:1,explanation:'Daging buatan berasal dari kultur sel batang hewan (satelit) yang dibiarkan berkembang biak dan membentuk jaringan otot di dalam lab.'},
+      {question:'Apa keuntungan utama daging buatan bagi lingkungan?',options:['Harganya lebih mahal','Mengurangi emisi gas metana dan penggunaan lahan','Warnanya lebih merah','Tidak bisa busuk'],correct:1,explanation:'Peternakan tradisional menghasilkan gas metana dan butuh lahan luas. Daging buatan mengurangi keduanya secara drastis.'},
+      {question:'Fungsi bioreaktor dalam produksi daging buatan adalah...',options:['Menjebak hewan','Menyediakan lingkungan suhu, oksigen, dan nutrisi agar sel bisa tumbuh','Menggiling daging','Membakar limbah'],correct:1,explanation:'Bioreaktor bertindak sebagai "ruang inkubasi" buatan yang meniru kondisi dalam tubuh hewan agar sel batang bisa berkembang menjadi jaringan.'}
+    ]
+  },
+  {
+    id:'pembangkit-alga',name:'Pembangkit Alga Hijau',icon:'fa-bolt',color:'#80cbc4',
+    description:'Menguapkan alga menjadi sumber bahan bakar biofuel.',
+    locked:true,completed:false,score:0,fragmentEarned:false,
+    story:[
+      {type:'dialogue',char:'ENG. SURYA',charImg:CHAR_IMAGES.surya,text:'Bahan bakar fosil menipis dan menghancurkan iklim! Kita perlu energi terbarukan yang padat. Alga (ganggang) adalah jawabannya. Mereka tumbuh cepat dan kaya minyak.'},
+      {type:'action',instruction:'Pindai 3 kolam fotobioreaktor alga untuk cek kepadatan biomassa.',image:'https://images.unsplash.com/photo-1563514227147-6d2ff665a6a0?auto=format&fit=crop&w=800&q=80',hotspots:[{x:22,y:55,id:'h1'},{x:52,y:42,id:'h2'},{x:78,y:62,id:'h3'}]},
+      {type:'dialogue',char:'ENG. SURYA',charImg:CHAR_IMAGES.surya,text:'Kepadatan alga maksimal! Mereka menyerap CO2 dan melalui fotosintesis, menghasilkan lipid (minyak). Minyak inilah yang akan kita ekstrak dan ubah menjadi Biofuel.'},
+      {type:'choice',question:'Seorang investor bertanya: "Mengapa tidak pakai jagung atau kelapa sawit untuk biofuel saja?"',options:[
+        {text:'Alga tidak bersaing dengan lahan pertanian pangan, tumbuh 10x lebih cepat, dan bisa hidup di air laut/limbah.',feedback:'Investor terpukau! Alga memang solusi paling efisien untuk biofuel generasi ke-3.',correct:true},
+        {text:'Karena jagung dan sawit harganya lebih mahal.',feedback:'Alasan kurang tepat. Harga bukan masalah utama, tapi efisiensi lahan dan persaingan dengan pangan.',correct:false}
+      ]},
+      {type:'dialogue',char:'ENG. SURYA',charImg:CHAR_IMAGES.surya,text:'Mesin pengolah siap. Kita berhasil mengubah organisme mikroskopis menjadi energi mesin raksasa! Ini keberlanjutan sejati.'}
+    ],
+    quiz:[
+      {question:'Mengapa alga dianggap lebih unggul untuk biofuel dibanding tanaman darat?',options:['Warnanya lebih hijau','Produksi lipid per hektare jauh lebih tinggi dan tidak butuh lahan pertanian','Lebih mudah dipanen','Tidak membutuhkan cahaya'],correct:1,explanation:'Alga menghasilkan minyak per luasan area yang jauh lebih besar daripada kelapa sawit, dan dapat dibudidayakan di lahan tidak subur/air asin.'},
+      {question:'Proses apa pada alga yang mengubah CO2 menjadi minyak (lipid)?',options:['Fermentasi','Fotosintesis','Respirasi','Pembusukan'],correct:1,explanation:'Melalui fotosintesis, alga menyerap CO2 dan cahaya matahari lalu menyimpan energi dalam bentuk lipid (minyak) di dalam sel mereka.'},
+      {question:'Biofuel generasi ke-3 merujuk pada bahan bakar dari...',options:['Kayu dan dedaunan','Tepung jagung','Alga dan mikroorganisme','Batu bara cair'],correct:2,explanation:'Biofuel generasi ke-1 dan ke-2 menggunakan tanaman pangan/lignoselulosa. Generasi ke-3 menggunakan mikroalga yang lebih efisien.'}
+    ]
+  },
+  {
+    id:'markas-vaksin',name:'Markas Kesehatan Global',icon:'fa-shield-virus',color:'#ffab91',
+    description:'Produksi vaksin cepat dan debat etika medis.',
+    locked:true,completed:false,score:0,fragmentEarned:false,
+    story:[
+      {type:'dialogue',char:'DIR. AMAN',charImg:CHAR_IMAGES.aman,text:'Wabah virus baru menyebar cepat! Metode vaksin lama membutuhkan waktu bertahun-tahun. Kita harus menggunakan teknologi mRNA dan Rekayasa Genetika untuk membuat vaksin dalam hitungan hari!'},
+      {type:'action',instruction:'Pindai 3 vial sampel virus di ruang bio-keamanan BSL-4.',image:'https://images.unsplash.com/photo-1584036561566-baf8f5f1b144?auto=format&fit=crop&w=800&q=80',hotspots:[{x:50,y:40,id:'h1'},{x:20,y:60,id:'h2'},{x:75,y:75,id:'h3'}]},
+      {type:'dialogue',char:'DIR. AMAN',charImg:CHAR_IMAGES.aman,text:'Kita berhasil memetakan genom virus! Dengan rekayasa genetika, kita bisa menyisipkan kode genetik virus yang sudah dilemahkan ke vektor aman, atau membuat mRNA sintetis untuk melatih kekebalan tubuh.'},
+      {type:'choice',question:'Dewan Kesehatan bertanya: "Vaksin ini dibuat terlalu cepat, apakah aman untuk disuntikkan ke miliaran orang langsung?"',options:[
+        {text:'Kita telah mengurangi waktu uji coba pada hewan, tapi tahap uji klinis manusia tetap harus dilakukan bertahap meski dipercepat.',feedback:'Dewan setuju. Inovasi tidak boleh mengorbankan standar keamanan kesehatan manusia.',correct:true},
+        {text:'Karena ini darurat, kita lewati saja uji klinis tahap 2 dan langsung produksi massal.',feedback:'Ini sangat berbahaya! Melewatkan uji klinis bisa menimbulkan efek samping fatal pada populasi besar.',correct:false}
+      ]},
+      {type:'dialogue',char:'DIR. AMAN',charImg:CHAR_IMAGES.aman,text:'Vaksin aman dan efektif! Kita berhasil menyelamatkan jutaan nyawa. Rekayasa hayati adalah perisai terkuat umat manusia, asalkan diimbangi dengan tanggung jawab etika.'}
+    ],
+    quiz:[
+      {question:'Vaksin mRNA bekerja dengan cara...',options:['Menyuntikkan virus yang sudah mati ke tubuh','Memberi instruksi genetik sementara agar sel tubuh membuat protein virus yang tidak berbahaya','Mengubah DNA manusia secara permanen','Membunuh virus di dalam aliran darah'],correct:1,explanation:'Vaksin mRNA memberikan "cetak biru" sementara kepada sel untuk membuat protein lonjakan virus, sehingga tubuh belajar mengenalinya tanpa harus terinfeksi virus asli.'},
+      {question:'Mengapa produksi vaksin tradisional memakan waktu lama?',options:['Karena harus menanam virus di dalam telur ayam atau sel hidup dalam jumlah besar lalu membiarkannya tumbuh','Karena DNA manusia berubah setiap tahun','Karena obatnya mahal','Karena tidak ada teknologi laboratorium'],correct:0,explanation:'Metode lama harus menumbuhkan kultur virus biologis dalam jumlah raksasa, sedangkan metode sintetis/rekayasa bisa langsung mencetak materi genetiknya.'},
+      {question:'Prinsip etika utama dalam pengembangan teknologi kesehatan adalah...',options:['Kecepatan di atas segalanya','Manfaat harus lebih besar dari risiko, dan persetujuan publik/pasien harus didapat','Menggunakan teknologi termutakhir tanpa peduli biaya','Menguji coba pada manusia terlebih dahulu'],correct:1,explanation:'Prinsip dasar bioetika adalah bahwa inovasi harus memberikan manfaat yang melebihi risiko potensial, serta menghormati hak dan keselamatan pasien.'}
+    ]
+  }
+];
+
+// ============================================
+// STATE & ENGINE
+// ============================================
+let gs = { screen:'screen-welcome', habitat:null, idx:0, quizIdx:0, score:0, correct:0, briefing:0, typing:false, quizDone:false, fragments:0, timer:null, timeLeft:150, actionFound:0, dialogueDone:false };
+const BRIEF = ['Rekrutan Alpha, dengarkan baik-baik. Peradaban menghadapi ancaman yang tidak bisa diselesaikan oleh senjata atau politik biasa.','Kamu akan dikirim ke 5 fasilitas terdepan. Tugasmu: gunakan prinsip Rekayasa Hayati untuk memecahkan krisis genetika, lingkungan, pangan, energi, dan kesehatan.','Setiap misi berhasil akan menghasilkan "Kunci Rekayasa". Kumpulkan semuanya untuk memastikan masa depan umat manusia. Selamat bertugas!'];
+
+const cv=document.getElementById('bgCanvas'),cx=cv.getContext('2d');let pts=[],hexs=[],mx=-1e3,my=-1e3;
+function rsz(){cv.width=innerWidth;cv.height=innerHeight;initBG();}addEventListener('resize',rsz);addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+function initBG(){pts=[];hexs=[];const n=Math.min(50,Math.floor(cv.width*cv.height/25e3));for(let i=0;i<n;i++)pts.push({x:Math.random()*cv.width,y:Math.random()*cv.height,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,r:Math.random()*2+.5,o:Math.random()*.4+.1,p:Math.random()*Math.PI*2});for(let i=0;i<5;i++)hexs.push({x:Math.random()*cv.width,y:Math.random()*cv.height,s:Math.random()*30+20,rot:Math.random()*Math.PI*2,rs:(Math.random()-.5)*.005,vx:(Math.random()-.5)*.2,vy:(Math.random()-.5)*.2,o:Math.random()*.08+.02});}
+function dH(x,y,s,r){cx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/3*i+r,px=x+s*Math.cos(a),py=y+s*Math.sin(a);i===0?cx.moveTo(px,py):cx.lineTo(px,py);}cx.closePath();}
+function aBG(t){cx.clearRect(0,0,cv.width,cv.height);hexs.forEach(h=>{h.x+=h.vx;h.y+=h.vy;h.rot+=h.rs;if(h.x<-50)h.x=cv.width+50;if(h.x>cv.width+50)h.x=-50;if(h.y<-50)h.y=cv.height+50;if(h.y>cv.height+50)h.y=-50;dH(h.x,h.y,h.s,h.rot);cx.strokeStyle=`rgba(0,230,118,${h.o})`;cx.lineWidth=1.5;cx.stroke();});const ccx=cv.width*.85,amp=70,sp=20,stp=Math.ceil(cv.height/sp)+2;for(let i=0;i<stp;i++){const y=i*sp,p1=(i*.25+t*.015)%(Math.PI*2),p2=p1+Math.PI,x1=ccx+Math.sin(p1)*amp,x2=ccx+Math.sin(p2)*amp,z1=Math.cos(p1),z2=Math.cos(p2);cx.beginPath();cx.moveTo(x1,y);cx.lineTo(x2,y);cx.strokeStyle=`rgba(0,230,118,${Math.max(.02,.1*(1-Math.abs(z1)*.5))})`;cx.lineWidth=1;cx.stroke();const dn=(x,z,c)=>{const r=Math.max(1.5,4+z*2),o=Math.max(.05,.4+z*.3);cx.beginPath();cx.arc(x,y,r,0,Math.PI*2);cx.fillStyle=`${c}${Math.round(o*255).toString(16).padStart(2,'0')}`;cx.fill();};dn(x1,z1,'#00e676');dn(x2,z2,'#00bcd4');}for(let i=0;i<pts.length;i++){const p=pts[i];p.p+=.02;p.x+=p.vx;p.y+=p.vy;const dx=mx-p.x,dy=my-p.y,d=Math.sqrt(dx*dx+dy*dy);if(d<150){p.vx+=dx*3e-5;p.vy+=dy*3e-5;}if(p.x<0)p.x=cv.width;if(p.x>cv.width)p.x=0;if(p.y<0)p.y=cv.height;if(p.y>cv.height)p.y=0;const pf=.5+.5*Math.sin(p.p),cr=p.r*(.8+.5*pf);cx.beginPath();cx.arc(p.x,p.y,Math.max(.5,cr),0,Math.PI*2);cx.fillStyle=`rgba(0,230,118,${p.o*(.6+.4*pf)})`;cx.fill();for(let j=i+1;j<pts.length;j++){const p2=pts[j],dd=Math.sqrt((p.x-p2.x)**2+(p.y-p2.y)**2);if(dd<100){cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p2.x,p2.y);cx.strokeStyle=`rgba(0,230,118,${.08*(1-dd/100)})`;cx.lineWidth=.5;cx.stroke();}}}requestAnimationFrame(aBG);}
+rsz();requestAnimationFrame(aBG);
+
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');gs.screen=id;}
+function showToast(m,t='info',d=3e3){const e=document.getElementById('toast');e.textContent=m;e.className=`toast ${t} show`;setTimeout(()=>e.classList.remove('show'),d);}
+function typeWrite(el,txt,spd=15,cb){gs.typing=true;gs.dialogueDone=false;el.innerHTML='';let i=0;function go(){if(i<txt.length){el.innerHTML+=txt.charAt(i);i++;setTimeout(go,spd);}else{gs.typing=false;gs.dialogueDone=true;if(cb)cb();}}go();}
+function skipTW(el,txt){gs.typing=false;gs.dialogueDone=true;el.innerHTML=txt;}
+
+function openDNAModal(){const v=document.getElementById('dna-visual');v.innerHTML='';for(let i=0;i<5;i++){if(i>0){const c=document.createElement('div');c.className=`dna-connector ${i<=gs.fragments?'active':''}`;v.appendChild(c);}const n=document.createElement('div');n.className=`dna-node ${i<gs.fragments?'active':''}`;n.innerHTML=i<gs.fragments?'<i class="fas fa-key"></i>':'<i class="fas fa-lock"></i>';v.appendChild(n);}document.getElementById('dna-status').textContent=`${gs.fragments} / 5 Kunci Terkumpul`;document.getElementById('dna-achievement').classList.toggle('hidden',gs.fragments<5);document.getElementById('dna-modal').classList.add('active');}
+function closeDNAModal(){document.getElementById('dna-modal').classList.remove('active');}
+function earnFrag(){const h=HABITATS[gs.habitat];if(!h.fragmentEarned){h.fragmentEarned=true;gs.fragments++;showToast('Kunci Rekayasa Didapatkan!','achievement');if(gs.fragments===5)setTimeout(()=>showToast('MISI UTAMA BERHASIL!','achievement',5e3),1500);}}
+
+function startGame(){gs.briefing=0;showScreen('screen-briefing');showBrief();}
+function showBrief(){document.getElementById('briefing-page').textContent=`${gs.briefing+1}/3`;document.getElementById('briefing-progress').style.width=`${((gs.briefing+1)/3)*100}%`;const c=document.getElementById('briefing-cursor');c.style.display='inline-block';typeWrite(document.getElementById('briefing-text'),BRIEF[gs.briefing],15,()=>c.style.display='none');}
+document.getElementById('screen-briefing').addEventListener('click',()=>{const tEl=document.getElementById('briefing-text');if(gs.typing){skipTW(tEl,BRIEF[gs.briefing]);document.getElementById('briefing-cursor').style.display='none';}else{gs.briefing++;if(gs.briefing<3)showBrief();else{showScreen('screen-map');renderMap();}}});
+
+function renderMap(){const g=document.getElementById('habitat-grid');g.innerHTML='';let cc=0;HABITATS.forEach((h,i)=>{if(h.completed)cc++;if(i>0&&HABITATS[i-1].completed)h.locked=false;const c=document.createElement('div');c.className=`habitat-card ${h.locked?'locked':''} ${h.completed?'completed':''} animate-fade-in-up`;c.style.animationDelay=`${i*.1}s`;c.innerHTML=`<div class="flex items-center gap-3 mb-3"><div class="w-10 h-10 rounded-full flex items-center justify-center text-lg" style="background:linear-gradient(135deg,${h.color},${h.color}88);color:#060d1a;"><i class="fas ${h.icon}"></i></div><div><p class="font-display text-xs font-bold" style="color:${h.color};">MISI ${i+1}</p><p class="text-sm font-bold">${h.name}</p></div></div><p class="text-xs leading-relaxed mb-3" style="color:var(--muted);">${h.description}</p><div class="flex items-center justify-between text-xs" style="color:var(--muted);">${h.locked?'<i class="fas fa-lock" style="color:var(--accent3);"></i><span>Terkunci</span>':h.completed?`<i class="fas fa-check-circle" style="color:var(--accent);"></i><span>Skor: ${h.score}/3</span>`:'<i class="fas fa-door-open" style="color:var(--accent);"></i><span>Mulai Misi</span>'}</div>`;if(!h.locked&&!h.completed)c.addEventListener('click',()=>enterHabitat(i));g.appendChild(c);});document.getElementById('map-score').textContent=gs.score;document.getElementById('map-progress').style.width=`${(cc/5)*100}%`;}
+function backToMap(){clearInterval(gs.timer);showScreen('screen-map');renderMap();}
+
+function enterHabitat(i){gs.habitat=i;gs.idx=0;const h=HABITATS[i];document.getElementById('story-habitat-name').textContent=`MISI ${i+1}`;document.getElementById('story-habitat-name').style.color=h.color;document.getElementById('story-chapter-title').textContent=h.name;showScreen('screen-story');renderStep();}
+function renderStep(){gs.typing=false;gs.dialogueDone=false;const h=HABITATS[gs.habitat],step=h.story[gs.idx];document.getElementById('scene-dialogue').classList.add('hidden');document.getElementById('scene-action').classList.add('hidden');document.getElementById('scene-minigame').classList.add('hidden');document.getElementById('story-choices').innerHTML='';document.getElementById('story-click-hint').style.display='none';if(step.type==='dialogue')renderDlg(step);else if(step.type==='action')renderAct(step);else if(step.type==='minigame')renderMG(step);else if(step.type==='choice')renderCh(step);}
+function renderDlg(step){const s=document.getElementById('scene-dialogue');s.classList.remove('hidden');document.getElementById('story-char-img').src=step.charImg;document.getElementById('story-char-name').textContent=step.char;document.getElementById('story-click-hint').style.display='block';const t=document.getElementById('story-text'),c=document.getElementById('story-cursor');c.style.display='inline-block';typeWrite(t,step.text,12,()=>c.style.display='none');}
+function handleStoryClick(){const h=HABITATS[gs.habitat];if(!h)return;const step=h.story[gs.idx];if(step.type==='action'||step.type==='minigame')return;if(step.type==='dialogue'){if(gs.typing){skipTW(document.getElementById('story-text'),step.text);document.getElementById('story-cursor').style.display='none';}else{advanceStory();}}}
+function advanceStory(){const h=HABITATS[gs.habitat];if(gs.idx<h.story.length-1){gs.idx++;renderStep();}else{startQuiz();}}
+
+function renderAct(step){const s=document.getElementById('scene-action');s.classList.remove('hidden');document.getElementById('action-instruction').textContent=step.instruction;document.getElementById('action-image').src=step.image;const con=document.getElementById('action-visual-container');con.querySelectorAll('.action-hotspot').forEach(e=>e.remove());gs.actionFound=0;const total=step.hotspots.length;document.getElementById('action-counter').textContent=`0 / ${total} Data Ditemukan`;step.hotspots.forEach(hs=>{const el=document.createElement('div');el.className='action-hotspot';el.style.left=`${hs.x}%`;el.style.top=`${hs.y}%`;el.innerHTML='<i class="fas fa-search"></i>';el.addEventListener('click',(e)=>{e.stopPropagation();if(el.classList.contains('found'))return;el.classList.add('found');el.innerHTML='<i class="fas fa-check"></i>';gs.actionFound++;document.getElementById('action-counter').textContent=`${gs.actionFound} / ${total} Data Ditemukan`;showToast('Data ditemukan!','info',1500);if(gs.actionFound===total){showToast('Pemindaian selesai!','success');setTimeout(advanceStory,1000);}});con.appendChild(el);});}
+
+function renderCh(step){const a=document.getElementById('story-choices');const l=document.createElement('p');l.className='text-sm font-semibold mb-3 animate-fade-in-up';l.style.color='var(--accent2)';l.innerHTML=`<i class="fas fa-hand-pointer mr-2"></i>${step.question}`;a.appendChild(l);step.options.forEach((o,i)=>{const b=document.createElement('button');b.className='story-choice animate-fade-in-up';b.style.animationDelay=`${i*.1}s`;b.innerHTML=`<span class="font-bold text-sm">${String.fromCharCode(65+i)}.</span> <span class="text-sm">${o.text}</span>`;b.addEventListener('click',()=>handleChoice(i));a.appendChild(b);});}
+function handleChoice(oi){const h=HABITATS[gs.habitat],sel=h.story[gs.idx].options[oi];document.querySelectorAll('.story-choice').forEach((b,i)=>{b.style.pointerEvents='none';if(i===oi){b.style.borderColor=sel.correct?'var(--accent)':'var(--accent3)';b.style.background=sel.correct?'rgba(0,230,118,0.15)':'rgba(255,109,0,0.1)';}else b.style.opacity='0.4';});const a=document.getElementById('story-choices');const f=document.createElement('div');f.className='p-4 rounded-xl text-sm animate-fade-in-up mt-3';f.style.background=sel.correct?'rgba(0,230,118,0.08)':'rgba(255,109,0,0.08)';f.style.border=`1px solid ${sel.correct?'var(--accent)':'var(--accent3)'}`;f.style.color=sel.correct?'var(--accent)':'var(--accent3)';f.innerHTML=`<i class="fas ${sel.correct?'fa-check-circle':'fa-times-circle'} mr-2"></i>${sel.feedback}`;a.appendChild(f);showToast(sel.correct?'Keputusan tepat!':'Pertimbangkan kembali!',sel.correct?'success':'error');setTimeout(()=>{const nb=document.createElement('button');nb.className='btn-primary text-sm mt-4';nb.style.padding='10px 30px';nb.innerHTML='Lanjutkan Misi <i class="fas fa-arrow-right ml-2"></i>';nb.addEventListener('click',advanceStory);a.appendChild(nb);},500);}
+
+function renderMG(step){const m=document.getElementById('scene-minigame');m.classList.remove('hidden');if(step.name==='plasmid')setupPlasmid(m);else if(step.name==='fermentation')setupFerm(m);}
+let plSeq=[];
+function setupPlasmid(c){plSeq=[];const steps=['Isolasi Gen Bermutasi','Rancang Molekul Panduan (RNA)','Potong DNA dengan CRISPR','Sisipkan Gen Sehat'];const sh=[...steps].sort(()=>Math.random()-.5);c.innerHTML=`<h3 class="font-display text-sm font-bold mb-2" style="color:var(--accent2);"><i class="fas fa-puzzle-piece mr-2"></i>RAKIT MOLEKUL CRISPR</h3><p class="text-xs mb-4" style="color:var(--muted);">Susun langkah terapi gen dalam urutan yang benar!</p><div class="grid grid-cols-2 gap-2 mb-4" id="mg-po">${sh.map(s=>`<div class="mini-game-step" onclick="addPl(this,'${s}')">${s}</div>`).join('')}</div><p class="text-xs font-semibold mb-2" style="color:var(--accent);">Urutan Rakitan:</p><div class="space-y-2 mb-4" id="mg-ps">${steps.map((_,i)=>`<div class="sequence-slot text-center text-xs" style="color:var(--muted);">Langkah ${i+1}</div>`).join('')}</div><button class="btn-primary text-sm w-full" onclick="chkPl()" style="padding:10px;">Aktifkan Rakitan</button>`;}
+function addPl(el,s){if(plSeq.length>=4)return;plSeq.push(s);el.classList.add('placed');const sl=document.querySelectorAll('#mg-ps .sequence-slot'),cs=sl[plSeq.length-1];cs.textContent=s;cs.classList.add('filled');cs.style.color='var(--text)';}
+function chkPl(){const ok=['Isolasi Gen Bermutasi','Rancang Molekul Panduan (RNA)','Potong DNA dengan CRISPR','Sisipkan Gen Sehat'];const m=document.getElementById('scene-minigame');if(JSON.stringify(plSeq)===JSON.stringify(ok)){m.innerHTML=`<div class="text-center p-4 animate-scale-in"><i class="fas fa-check-circle text-4xl mb-3" style="color:var(--accent);"></i><h3 class="font-display text-sm font-bold mb-2" style="color:var(--accent);">Rakitan Berhasil!</h3><p class="text-xs mb-4">CRISPR siap menyuntikkan gen sehat.</p><button class="btn-primary text-sm" onclick="advanceStory()">Lanjutkan Misi <i class="fas fa-arrow-right ml-2"></i></button></div>`;showToast('CRISPR berhasil dirakit!','success');}else{showToast('Urutan salah! Coba lagi.','error');setTimeout(()=>renderStep(),800);}}
+
+function setupFerm(c){c.innerHTML=`<h3 class="font-display text-sm font-bold mb-2" style="color:var(--accent2);"><i class="fas fa-sliders-h mr-2"></i>KALIBRASI BIOREAKTOR</h3><p class="text-xs mb-4" style="color:var(--muted);">Geser slider Nutrisi dan Oksigen ke zona hijau agar sel batang tumbuh!</p><div class="mb-4"><label class="text-xs font-bold" style="color:var(--text);">Konsentrasi Nutrisi</label><div class="slider-track mt-2"><div class="slider-zone" style="left:40%;width:20%;"></div><div class="slider-thumb" id="sl-t" style="left:10%;"></div></div><div class="flex justify-between text-xs mt-1" style="color:var(--muted);"><span>Rendah</span><span style="color:var(--accent);">Zona Optimal</span><span>Tinggi</span></div></div><div class="mb-6"><label class="text-xs font-bold" style="color:var(--text);">Suplai Oksigen</label><div class="slider-track mt-2"><div class="slider-zone" style="left:30%;width:20%;"></div><div class="slider-thumb" id="sl-p" style="left:80%;"></div></div><div class="flex justify-between text-xs mt-1" style="color:var(--muted);"><span>Rendah</span><span style="color:var(--accent);">Zona Optimal</span><span>Tinggi</span></div></div><button class="btn-primary text-sm w-full" onclick="chkFerm()" style="padding:10px;">Jalankan Inkubasi</button>`;['sl-t','sl-p'].forEach(id=>{const th=document.getElementById(id);let drag=false;th.addEventListener('mousedown',()=>drag=true);th.addEventListener('touchstart',()=>drag=true);const mv=x=>{if(!drag)return;const r=th.parentElement.getBoundingClientRect();let nl=(x-r.left)/r.width*100;nl=Math.max(0,Math.min(90,nl));th.style.left=nl+'%';};document.addEventListener('mousemove',e=>mv(e.clientX));document.addEventListener('touchmove',e=>mv(e.touches[0].clientX));document.addEventListener('mouseup',()=>drag=false);document.addEventListener('touchend',()=>drag=false);});}
+function chkFerm(){const tp=parseFloat(document.getElementById('sl-t').style.left),pp=parseFloat(document.getElementById('sl-p').style.left);const tOk=tp>=40&&tp<=60,pOk=pp>=30&&pp<=50;const m=document.getElementById('scene-minigame');if(tOk&&pOk){m.innerHTML=`<div class="text-center p-4 animate-scale-in"><i class="fas fa-check-circle text-4xl mb-3" style="color:var(--accent);"></i><h3 class="font-display text-sm font-bold mb-2" style="color:var(--accent);">Inkubasi Berhasil!</h3><p class="text-xs mb-4">Sel batang berkembang menjadi jaringan.</p><button class="btn-primary text-sm" onclick="advanceStory()">Lanjutkan Misi <i class="fas fa-arrow-right ml-2"></i></button></div>`;showToast('Bioreaktor stabil!','success');}else{showToast('Kalibrasi gagal!','error');setTimeout(()=>setupFerm(m),800);}}
+
+function startQuiz(){gs.quizIdx=0;showScreen('screen-quiz');renderQ();}
+function renderQ(){gs.quizDone=false;const h=HABITATS[gs.habitat],q=h.quiz[gs.quizIdx];document.getElementById('quiz-progress-text').textContent=`Soal ${gs.quizIdx+1} dari 3`;document.getElementById('quiz-progress-bar').style.width=`${((gs.quizIdx+1)/3)*100}%`;document.getElementById('quiz-current-score').textContent=gs.score;document.getElementById('quiz-question').textContent=q.question;const o=document.getElementById('quiz-options');o.innerHTML='';q.options.forEach((op,i)=>{const b=document.createElement('button');b.className='quiz-option';b.innerHTML=`<span class="font-display text-xs font-bold mr-3" style="color:var(--accent2);">${String.fromCharCode(65+i)}</span>${op}`;b.addEventListener('click',()=>ansQ(i));o.appendChild(b);});document.getElementById('quiz-feedback').classList.add('hidden');document.getElementById('btn-quiz-next').style.display='none';startTmr();}
+function startTmr(){clearInterval(gs.timer);gs.timeLeft=150;const b=document.getElementById('quiz-timer-bar');b.style.width='100%';b.classList.remove('danger');gs.timer=setInterval(()=>{gs.timeLeft--;b.style.width=`${(gs.timeLeft/150)*100}%`;if(gs.timeLeft<=50)b.classList.add('danger');if(gs.timeLeft<=0){clearInterval(gs.timer);if(!gs.quizDone)ansQ(-1);}},100);}
+function ansQ(si){if(gs.quizDone)return;gs.quizDone=true;clearInterval(gs.timer);const h=HABITATS[gs.habitat],q=h.quiz[gs.quizIdx],ok=si===q.correct;document.querySelectorAll('.quiz-option').forEach((b,i)=>{b.classList.add('disabled');if(i===q.correct)b.classList.add('correct');if(i===si&&!ok){b.classList.add('wrong');b.classList.add('animate-shake');}});if(ok){gs.score++;gs.correct++;h.score++;showToast('Benar! +1 Poin','success');}else showToast(si===-1?'Waktu habis!':'Salah!','error');document.getElementById('quiz-current-score').textContent=gs.score;const f=document.getElementById('quiz-feedback');f.classList.remove('hidden');f.style.background=ok?'rgba(0,230,118,0.08)':'rgba(255,109,0,0.08)';f.style.borderColor=ok?'var(--accent)':'var(--accent3)';f.innerHTML=`<p class="font-bold mb-1" style="color:${ok?'var(--accent)':'var(--accent3)'};"><i class="fas ${ok?'fa-check-circle':'fa-times-circle'} mr-2"></i>${ok?'Benar!':(si===-1?'Waktu Habis':'Salah')}</p><p style="color:var(--text);opacity:0.85;">${q.explanation}</p>`;const bn=document.getElementById('btn-quiz-next');bn.style.display='inline-flex';bn.innerHTML=gs.quizIdx>=2?'Selesai <i class="fas fa-check ml-2"></i>':'Soal Berikutnya <i class="fas fa-arrow-right ml-2"></i>';}
+function nextQuizQuestion(){const h=HABITATS[gs.habitat];if(gs.quizIdx<2){gs.quizIdx++;renderQ();}else{h.completed=true;earnFrag();showToast(`Misi ${gs.habitat+1} Selesai! Skor: ${h.score}/3`,'success',4e3);showScreen('screen-map');renderMap();}}
+
+function showResults(){clearInterval(gs.timer);const t=gs.score,p=Math.round((t/15)*100);let g,gc,ic,msg;if(p>=90){g='A';gc='#00e676';ic='fa-trophy';msg='Luar biasa, Rekrutan Alpha! Kamu berhasil menyelamatkan peradaban dari krisis.';}else if(p>=75){g='B';gc='#00bcd4';ic='fa-medal';msg='Tugas yang baik. Dunia jadi lebih baik berkat pengetahuanmu.';}else if(p>=60){g='C';gc='#ffab00';ic='fa-star-half-stroke';msg='Cukup baik, namun beberapa misi gagal. Pelajari ulang materinya.';}else{g='D';gc='#ff6d00';ic='fa-exclamation-triangle';msg='Misi gagal! Peradaban masih terancam. Ulangi pelatihan!';}document.getElementById('result-icon').className=`fas ${ic} text-5xl`;document.getElementById('result-icon').style.color=gc;document.getElementById('result-score').textContent=t;document.getElementById('result-score').style.color=gc;document.getElementById('result-correct').textContent=`${gs.correct}/15`;document.getElementById('result-grade').textContent=g;document.getElementById('result-grade').style.color=gc;document.getElementById('result-message').innerHTML=msg;const d=document.getElementById('result-details');d.innerHTML='';HABITATS.forEach((h,i)=>{const e=document.createElement('div');e.className='flex items-center justify-between p-3 rounded-xl animate-fade-in-up';e.style.background='rgba(255,255,255,0.03)';e.innerHTML=`<div class="flex items-center gap-3"><div class="w-8 h-8 rounded-full flex items-center justify-center" style="background:linear-gradient(135deg,${h.color},${h.color}88);color:#060d1a;"><i class="fas ${h.icon}"></i></div><span class="text-sm font-semibold">${h.name}</span></div><div class="flex items-center gap-1">${Array(3).fill(0).map((_,j)=>`<i class="fas fa-star text-xs" style="color:${j<h.score?h.color:'rgba(255,255,255,0.1)'};"></i>`).join('')}</div>`;d.appendChild(e);});showScreen('screen-results');}
+function restartGame(){gs={screen:'screen-welcome',habitat:null,idx:0,quizIdx:0,score:0,correct:0,briefing:0,typing:false,quizDone:false,fragments:0,timer:null,timeLeft:150,actionFound:0,dialogueDone:false};HABITATS.forEach((h,i)=>{h.locked=i>0;h.completed=false;h.score=0;h.fragmentEarned=false;});showScreen('screen-welcome');showToast('Misi Direset!','info');}
+</script>
+</body>
+</html>
